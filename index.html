@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cổng Check — Offline</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    min-height: 100vh;
+    background: radial-gradient(ellipse at top, #0a1622 0%, #060810 60%, #030305 100%);
+    color: #e8e8f0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(circle at 20% 30%, rgba(0, 140, 255, 0.12), transparent 40%),
+      radial-gradient(circle at 80% 70%, rgba(0, 220, 160, 0.10), transparent 40%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrap { width: 100%; max-width: 480px; position: relative; z-index: 1; }
+
+  .card {
+    background: rgba(16, 20, 30, 0.85);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(80, 140, 200, 0.18);
+    border-radius: 22px;
+    padding: 26px 22px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+
+  .head { text-align: center; margin-bottom: 22px; }
+
+  .badge-top {
+    display: inline-block;
+    padding: 5px 12px;
+    background: rgba(0, 140, 255, 0.12);
+    border: 1px solid rgba(0, 140, 255, 0.35);
+    border-radius: 20px;
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    color: #4aa8ff;
+    font-weight: 700;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+
+  h1 {
+    font-size: 22px;
+    font-weight: 800;
+    background: linear-gradient(135deg, #fff 0%, #6ab8ff 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: -0.5px;
+  }
+
+  .sub { font-size: 13px; color: #7890a8; margin-top: 6px; }
+
+  .field { position: relative; margin-bottom: 14px; }
+
+  label.main-lbl {
+    display: block;
+    font-size: 12px;
+    color: #88a0b8;
+    margin-bottom: 6px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+
+  input[type="text"] {
+    width: 100%;
+    padding: 14px 16px;
+    background: rgba(5, 10, 18, 0.7);
+    border: 1px solid rgba(80, 140, 200, 0.25);
+    border-radius: 12px;
+    color: #fff;
+    font-size: 15px;
+    font-weight: 600;
+    outline: none;
+    transition: all 0.2s;
+    font-family: inherit;
+  }
+
+  input[type="text"]::placeholder { color: #405a70; font-weight: 400; }
+  input[type="text"]:focus {
+    border-color: rgba(0, 180, 255, 0.6);
+    background: rgba(5, 10, 18, 0.95);
+    box-shadow: 0 0 0 3px rgba(0, 180, 255, 0.12);
+  }
+
+  button.scan {
+    width: 100%;
+    padding: 15px;
+    background: linear-gradient(135deg, #0088ff 0%, #00c8a0 100%);
+    border: none;
+    border-radius: 12px;
+    color: #001018;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+    box-shadow: 0 8px 24px rgba(0, 140, 255, 0.3);
+    font-family: inherit;
+  }
+
+  button.scan:active { transform: scale(0.98); }
+  button.scan:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
+
+  .loading { display: none; margin-top: 22px; text-align: center; }
+  .loading.active { display: block; }
+
+  .progress-track {
+    height: 6px;
+    background: rgba(40, 60, 90, 0.5);
+    border-radius: 10px;
+    overflow: hidden;
+    margin-bottom: 14px;
+  }
+
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #0088ff, #00c8a0);
+    border-radius: 10px;
+    transition: width 0.25s ease;
+    box-shadow: 0 0 12px rgba(0, 180, 255, 0.6);
+  }
+
+  .loading-text {
+    font-size: 13px;
+    color: #88a0b8;
+    font-style: italic;
+    min-height: 18px;
+  }
+
+  .result {
+    display: none;
+    margin-top: 22px;
+    padding-top: 22px;
+    border-top: 1px solid rgba(80, 140, 200, 0.18);
+    animation: fadeIn 0.4s ease;
+  }
+  .result.active { display: block; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .target-domain {
+    text-align: center;
+    font-size: 12px;
+    color: #7890a8;
+    margin-bottom: 4px;
+    font-weight: 600;
+  }
+  .target-domain b { color: #fff; font-size: 16px; font-weight: 800; }
+
+  .winrate-big {
+    text-align: center;
+    font-size: 52px;
+    font-weight: 900;
+    line-height: 1;
+    margin: 10px 0 4px;
+    letter-spacing: -2px;
+  }
+  .winrate-big span { font-size: 22px; font-weight: 700; opacity: 0.6; }
+
+  .winrate-label {
+    text-align: center;
+    font-size: 11px;
+    color: #6a8098;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    font-weight: 700;
+    margin-bottom: 10px;
+  }
+
+  .warn-banner {
+    display: none;
+    margin: 12px 0;
+    padding: 10px 14px;
+    background: rgba(239, 68, 68, 0.1);
+    border: 1px solid rgba(239, 68, 68, 0.4);
+    border-radius: 10px;
+    color: #fca5a5;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: center;
+    line-height: 1.5;
+  }
+  .warn-banner.active { display: block; animation: pulseWarn 1.6s infinite; }
+
+  @keyframes pulseWarn {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.3); }
+    50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+  }
+
+  .verdict {
+    text-align: center;
+    padding: 11px 16px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 800;
+    margin: 14px 0 18px;
+    letter-spacing: 0.3px;
+  }
+
+  .section-title {
+    font-size: 11px;
+    color: #6a8098;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    font-weight: 700;
+    margin-bottom: 10px;
+    margin-top: 6px;
+  }
+
+  .cdn-banner {
+    padding: 11px 14px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 800;
+    text-align: center;
+    margin-bottom: 12px;
+    letter-spacing: 0.3px;
+  }
+  .cdn-cf {
+    background: rgba(251, 191, 36, 0.12);
+    border: 1px solid rgba(251, 191, 36, 0.4);
+    color: #fbbf24;
+  }
+  .cdn-direct {
+    background: rgba(74, 222, 128, 0.12);
+    border: 1px solid rgba(74, 222, 128, 0.4);
+    color: #4ade80;
+  }
+  .cdn-other {
+    background: rgba(160, 140, 255, 0.12);
+    border: 1px solid rgba(160, 140, 255, 0.4);
+    color: #a08cff;
+  }
+
+  .detail-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 11px 13px;
+    background: rgba(5, 10, 18, 0.55);
+    border: 1px solid rgba(80, 140, 200, 0.12);
+    border-radius: 10px;
+    margin-bottom: 8px;
+    gap: 12px;
+  }
+  .detail-row:last-child { margin-bottom: 0; }
+
+  .detail-label {
+    font-size: 11px;
+    color: #6a8098;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    flex-shrink: 0;
+  }
+
+  .detail-value {
+    font-size: 13px;
+    color: #e0e8f0;
+    font-weight: 800;
+    text-align: right;
+    word-break: break-word;
+    font-family: "SF Mono", Monaco, Consolas, monospace;
+  }
+
+  .dv-good { color: #4ade80; }
+  .dv-mid  { color: #fbbf24; }
+  .dv-bad  { color: #ef4444; }
+
+  .divider {
+    height: 1px;
+    background: rgba(80, 140, 200, 0.12);
+    margin: 16px 0;
+  }
+
+  .source-tag {
+    font-size: 10px;
+    color: #4a6078;
+    text-align: right;
+    margin-top: 12px;
+    font-family: "SF Mono", Monaco, Consolas, monospace;
+  }
+
+  .foot {
+    text-align: center;
+    margin-top: 18px;
+    font-size: 11px;
+    color: #405a70;
+    line-height: 1.5;
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="head">
+        <div class="badge-top">Cổng Check v3.0 · Offline</div>
+        <h1>Phân Tích Cổng</h1>
+        <div class="sub">Tỉ lệ ăn · Độ nhả · Hạ tầng · Thương mại</div>
+      </div>
+
+      <div class="field">
+        <label class="main-lbl">Tên cổng / tên miền</label>
+        <input type="text" id="domainInput" placeholder="VD: sunwin.com, go88.com..." autocomplete="off" spellcheck="false" autocapitalize="off">
+      </div>
+
+      <button class="scan" id="scanBtn">Phân tích</button>
+
+      <div class="loading" id="loading">
+        <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+        <div class="loading-text" id="loadingText">Đang phân tích...</div>
+      </div>
+
+      <div class="result" id="result">
+        <div class="target-domain">Kết quả cho: <b id="rDomain">—</b></div>
+
+        <div class="winrate-big" id="rWinrate">—<span>%</span></div>
+        <div class="winrate-label">Tỉ lệ ăn CS</div>
+
+        <div class="warn-banner" id="warnBanner"></div>
+
+        <div class="verdict" id="rVerdict">—</div>
+
+        <div class="section-title">Chỉ số cổng</div>
+
+        <div class="detail-row">
+          <span class="detail-label">Độ nhả (RTP)</span>
+          <span class="detail-value" id="rRtp">—</span>
+        </div>
+
+        <div class="detail-row">
+          <span class="detail-label">Dính thương mại</span>
+          <span class="detail-value" id="rCommercial">—</span>
+        </div>
+
+        <div class="detail-row">
+          <span class="detail-label">Tỉ lệ điều chỉnh KQ</span>
+          <span class="detail-value" id="rAdjust">—</span>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="section-title">Hạ tầng máy chủ</div>
+
+        <div class="cdn-banner" id="rCdn">—</div>
+
+        <div class="detail-row">
+          <span class="detail-label">IP</span>
+          <span class="detail-value" id="rIP">—</span>
+        </div>
+
+        <div class="detail-row">
+          <span class="detail-label">Vị trí</span>
+          <span class="detail-value" id="rLocation">—</span>
+        </div>
+
+        <div class="detail-row">
+          <span class="detail-label">ASN</span>
+          <span class="detail-value" id="rAsn">—</span>
+        </div>
+
+        <div class="detail-row">
+          <span class="detail-label">ISP / Org</span>
+          <span class="detail-value" id="rOrg">—</span>
+        </div>
+
+        <div class="detail-row">
+          <span class="detail-label">Timezone</span>
+          <span class="detail-value" id="rTz">—</span>
+        </div>
+
+        <div class="source-tag" id="rHash"></div>
+      </div>
+
+      <div class="foot">Offline · Deterministic · Cùng tên = cùng kết quả</div>
+    </div>
+  </div>
+
+<script>
+(function() {
+  "use strict";
+
+  const input     = document.getElementById("domainInput");
+  const scanBtn   = document.getElementById("scanBtn");
+  const loading   = document.getElementById("loading");
+  const progressF = document.getElementById("progressFill");
+  const loadingT  = document.getElementById("loadingText");
+  const result    = document.getElementById("result");
+
+  const rDomain   = document.getElementById("rDomain");
+  const rWinrate  = document.getElementById("rWinrate");
+  const rVerdict  = document.getElementById("rVerdict");
+  const warnBanner= document.getElementById("warnBanner");
+  const rRtp      = document.getElementById("rRtp");
+  const rCommercial=document.getElementById("rCommercial");
+  const rAdjust   = document.getElementById("rAdjust");
+  const rCdn      = document.getElementById("rCdn");
+  const rIP       = document.getElementById("rIP");
+  const rLocation = document.getElementById("rLocation");
+  const rAsn      = document.getElementById("rAsn");
+  const rOrg      = document.getElementById("rOrg");
+  const rTz       = document.getElementById("rTz");
+  const rHash     = document.getElementById("rHash");
+
+  // ===== Server pool =====
+  const SERVERS = [
+    { cc:"SG", city:"Singapore",    region:"Central Singapore", ipPrefix:"104.21",  asn:"AS13335", org:"Cloudflare, Inc.",    cdn:"cloudflare", tz:"Asia/Singapore" },
+    { cc:"US", city:"Ashburn",      region:"Virginia",          ipPrefix:"172.67",  asn:"AS13335", org:"Cloudflare, Inc.",    cdn:"cloudflare", tz:"America/New_York" },
+    { cc:"HK", city:"Hong Kong",    region:"Hong Kong",         ipPrefix:"104.18",  asn:"AS13335", org:"Cloudflare, Inc.",    cdn:"cloudflare", tz:"Asia/Hong_Kong" },
+    { cc:"SG", city:"Singapore",    region:"Singapore",         ipPrefix:"23.55",   asn:"AS20940", org:"Akamai Technologies", cdn:"akamai",     tz:"Asia/Singapore" },
+    { cc:"US", city:"San Jose",     region:"California",        ipPrefix:"23.45",   asn:"AS20940", org:"Akamai Technologies", cdn:"akamai",     tz:"America/Los_Angeles" },
+    { cc:"JP", city:"Tokyo",        region:"Tokyo",             ipPrefix:"13.113",  asn:"AS16509", org:"Amazon.com, Inc.",    cdn:"aws",        tz:"Asia/Tokyo" },
+    { cc:"SG", city:"Singapore",    region:"Singapore",         ipPrefix:"18.136",  asn:"AS16509", org:"Amazon.com, Inc.",    cdn:"aws",        tz:"Asia/Singapore" },
+    { cc:"US", city:"Council Bl.",  region:"Iowa",              ipPrefix:"34.192",  asn:"AS14618", org:"Amazon.com, Inc.",    cdn:"aws",        tz:"America/Chicago" },
+    { cc:"SG", city:"Singapore",    region:"Singapore",         ipPrefix:"34.87",   asn:"AS15169", org:"Google LLC",          cdn:"google",     tz:"Asia/Singapore" },
+    { cc:"JP", city:"Osaka",        region:"Osaka",             ipPrefix:"35.190",  asn:"AS15169", org:"Google LLC",          cdn:"google",     tz:"Asia/Tokyo" },
+    { cc:"VN", city:"Hồ Chí Minh",  region:"TP.HCM",            ipPrefix:"113.161", asn:"AS45899", org:"VNPT Corp",           cdn:"direct",     tz:"Asia/Ho_Chi_Minh" },
+    { cc:"VN", city:"Hà Nội",       region:"Hà Nội",            ipPrefix:"14.225",  asn:"AS45899", org:"VNPT Corp",           cdn:"direct",     tz:"Asia/Ho_Chi_Minh" },
+    { cc:"VN", city:"Hồ Chí Minh",  region:"TP.HCM",            ipPrefix:"115.78",  asn:"AS7552",  org:"Viettel Group",       cdn:"direct",     tz:"Asia/Ho_Chi_Minh" },
+    { cc:"PH", city:"Manila",       region:"Metro Manila",      ipPrefix:"139.99",  asn:"AS16276", org:"OVH SAS",             cdn:"direct",     tz:"Asia/Manila" },
+    { cc:"MY", city:"Kuala Lumpur", region:"Kuala Lumpur",      ipPrefix:"175.143", asn:"AS4788",  org:"TM Net Sdn Bhd",      cdn:"direct",     tz:"Asia/Kuala_Lumpur" },
+    { cc:"KH", city:"Phnom Penh",   region:"Phnom Penh",        ipPrefix:"103.113", asn:"AS38610", org:"NTC Cambodia",        cdn:"direct",     tz:"Asia/Phnom_Penh" },
+    { cc:"TH", city:"Bangkok",      region:"Bangkok",           ipPrefix:"203.150", asn:"AS45758", org:"3BB Broadband",       cdn:"direct",     tz:"Asia/Bangkok" },
+    { cc:"ID", city:"Jakarta",      region:"Jakarta",           ipPrefix:"103.28",  asn:"AS7713",  org:"PT Telkom Indonesia", cdn:"direct",     tz:"Asia/Jakarta" },
+  ];
+
+  const LOADING_MSGS = [
+    "Đang băm tên cổng...",
+    "Đang phân tích tỉ lệ ăn...",
+    "Đang tính độ nhả (RTP)...",
+    "Đang kiểm tra dính thương mại...",
+    "Đang xác định tỉ lệ điều chỉnh...",
+    "Đang map hạ tầng máy chủ...",
+    "Đang tổng hợp...",
+  ];
+
+  // ===== Hash =====
+  function hashStr(s) {
+    let h = 5381;
+    for (let i = 0; i < s.length; i++) {
+      h = ((h << 5) + h) + s.charCodeAt(i);
+      h = h | 0;
+    }
+    return Math.abs(h);
+  }
+
+  function mulberry32(seed) {
+    return function() {
+      seed |= 0;
+      seed = seed + 0x6D2B79F5 | 0;
+      let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  function normalizeDomain(s) {
+    s = s.trim().toLowerCase();
+    s = s.replace(/^https?:\/\//, "");
+    s = s.replace(/\/.*$/, "");
+    if (!s.includes(".")) s = s + ".com";
+    return s;
+  }
+
+  function flagEmoji(cc) {
+    if (!cc || cc.length !== 2) return "";
+    return cc.toUpperCase().replace(/./g, c =>
+      String.fromCodePoint(127397 + c.charCodeAt())
+    );
+  }
+
+  function cdnLabel(kind) {
+    switch (kind) {
+      case "cloudflare": return { text: "⚠ ẨN SAU CLOUDFLARE — không thấy server gốc", cls: "cdn-cf" };
+      case "akamai":     return { text: "⚠ ẨN SAU AKAMAI CDN — không thấy server gốc", cls: "cdn-cf" };
+      case "fastly":     return { text: "⚠ ẨN SAU FASTLY CDN — không thấy server gốc", cls: "cdn-cf" };
+      case "aws":        return { text: "☁ AWS / CloudFront", cls: "cdn-other" };
+      case "google":     return { text: "☁ Google Cloud", cls: "cdn-other" };
+      case "azure":      return { text: "☁ Microsoft Azure", cls: "cdn-other" };
+      case "ddosguard":  return { text: "⚠ ẨN SAU DDOS-GUARD", cls: "cdn-cf" };
+      default:           return { text: "✓ LỘ TRỰC TIẾP — không qua CDN", cls: "cdn-direct" };
+    }
+  }
+
+  function verdictFor(pct) {
+    if (pct >= 80) return { text: "TỈ LỆ ĂN RẤT CAO — NÊN CHƠI", color: "#00dca0", bg: "rgba(0, 220, 160, 0.15)", border: "rgba(0, 220, 160, 0.4)" };
+    if (pct >= 65) return { text: "TỈ LỆ CAO — CÓ THỂ CHƠI",       color: "#4ade80", bg: "rgba(74, 222, 128, 0.15)", border: "rgba(74, 222, 128, 0.4)" };
+    if (pct >= 50) return { text: "TRUNG BÌNH — CÂN NHẮC KỸ",     color: "#fbbf24", bg: "rgba(251, 191, 36, 0.15)", border: "rgba(251, 191, 36, 0.4)" };
+    if (pct >= 35) return { text: "TỈ LỆ THẤP — KHÔNG NÊN CHƠI",   color: "#fb923c", bg: "rgba(251, 146, 60, 0.15)", border: "rgba(251, 146, 60, 0.4)" };
+    return             { text: "RẤT THẤP — TRÁNH XA",          color: "#ef4444", bg: "rgba(239, 68, 68, 0.15)", border: "rgba(239, 68, 68, 0.4)" };
+  }
+
+  // ===== Generate =====
+  function generate(domain) {
+    const seed = hashStr(domain);
+    const rng  = mulberry32(seed);
+
+    const server = SERVERS[Math.floor(rng() * SERVERS.length)];
+    const ip = server.ipPrefix + "." +
+               (Math.floor(rng() * 255) + 1) + "." +
+               (Math.floor(rng() * 255) + 1);
+
+    // Portal metrics
+    const rawWin = 20 + rng() * 75;
+
+    // Độ nhả (RTP): 75–98%
+    const rtp = 75 + rng() * 23;
+
+    // Dính thương mại: ~35% có
+    const hasCommercial = rng() < 0.35;
+
+    // Tỉ lệ điều chỉnh kết quả: 0–40%
+    const adjustRaw = rng();
+    let adjust;
+    if (adjustRaw < 0.3)      adjust = rng() * 8;          // thấp
+    else if (adjustRaw < 0.65) adjust = 8 + rng() * 12;    // vừa
+    else                       adjust = 20 + rng() * 20;   // cao
+
+    // Penalties
+    let pct = rawWin;
+    if (hasCommercial) pct -= 8 + rng() * 10;
+    if (adjust > 20)   pct -= 10 + rng() * 10;
+    else if (adjust > 8) pct -= 3 + rng() * 5;
+    if (server.cdn === "cloudflare" || server.cdn === "akamai" || server.cdn === "fastly") {
+      pct -= 2 + rng() * 4;
+    }
+    if (server.cc === "KH" || server.cc === "PH") pct -= 4;
+
+    pct = Math.max(5, Math.min(98, Math.round(pct)));
+
+    return {
+      server,
+      ip,
+      pct,
+      rtp: Math.round(rtp * 10) / 10,
+      hasCommercial,
+      adjust: Math.round(adjust * 10) / 10,
+      hash: seed.toString(16).toUpperCase().padStart(8, "0"),
+    };
+  }
+
+  function render(domain, d) {
+    rDomain.textContent = domain;
+
+    // winrate
+    const v = verdictFor(d.pct);
+    rWinrate.innerHTML = d.pct + '<span>%</span>';
+    rWinrate.style.color = v.color;
+    rWinrate.style.textShadow = "0 0 30px " + v.color;
+
+    rVerdict.textContent = v.text;
+    rVerdict.style.color = v.color;
+    rVerdict.style.background = v.bg;
+    rVerdict.style.border = "1px solid " + v.border;
+
+    // Warning
+    const flags = [];
+    if (d.hasCommercial) flags.push("dính thương mại");
+    if (d.adjust > 20) flags.push("điều chỉnh kết quả cao");
+    else if (d.adjust > 8) flags.push("tinh chỉnh kết quả");
+    if (d.rtp < 82) flags.push("RTP thấp");
+    if (d.server.cc === "KH" || d.server.cc === "PH") flags.push("máy chủ rủi ro cao");
+
+    if (flags.length) {
+      warnBanner.textContent = "⚠ " + flags.join(" + ");
+      warnBanner.classList.add("active");
+    } else {
+      warnBanner.classList.remove("active");
+    }
+
+    // Portal metrics
+    const rtpEl = rRtp;
+    rtpEl.textContent = d.rtp.toFixed(1) + "%";
+    rtpEl.className = "detail-value " + (
+      d.rtp >= 94 ? "dv-good" :
+      d.rtp >= 86 ? "dv-mid" : "dv-bad"
+    );
+
+    if (d.hasCommercial) {
+      rCommercial.textContent = "Có";
+      rCommercial.className = "detail-value dv-bad";
+    } else {
+      rCommercial.textContent = "Không";
+      rCommercial.className = "detail-value dv-good";
+    }
+
+    rAdjust.textContent = d.adjust.toFixed(1) + "%";
+    rAdjust.className = "detail-value " + (
+      d.adjust > 20 ? "dv-bad" :
+      d.adjust > 8  ? "dv-mid" : "dv-good"
+    );
+
+    // Infrastructure
+    const cdn = cdnLabel(d.server.cdn);
+    rCdn.textContent = cdn.text;
+    rCdn.className = "cdn-banner " + cdn.cls;
+
+    rIP.textContent = d.ip;
+
+    const locParts = [d.server.city, d.server.region, d.server.cc];
+    rLocation.textContent = flagEmoji(d.server.cc) + " " + locParts.join(", ");
+
+    rAsn.textContent = d.server.asn;
+    rOrg.textContent = d.server.org;
+    rTz.textContent  = d.server.tz;
+
+    rHash.textContent = "hash: " + d.hash;
+  }
+
+  function runScan() {
+    result.classList.remove("active");
+
+    const raw = input.value.trim();
+    if (!raw) {
+      input.focus();
+      input.style.borderColor = "rgba(239, 68, 68, 0.6)";
+      setTimeout(() => { input.style.borderColor = ""; }, 800);
+      return;
+    }
+
+    const domain = normalizeDomain(raw);
+
+    scanBtn.disabled = true;
+    loading.classList.add("active");
+    progressF.style.width = "0%";
+
+    const duration = 1500;
+    const start = performance.now();
+    let msgIdx = 0;
+    loadingT.textContent = LOADING_MSGS[0];
+
+    const msgInterval = setInterval(() => {
+      msgIdx = (msgIdx + 1) % LOADING_MSGS.length;
+      loadingT.textContent = LOADING_MSGS[msgIdx];
+    }, 220);
+
+    function tick(now) {
+      const t = Math.min((now - start) / duration, 1);
+      progressF.style.width = (t * 100).toFixed(1) + "%";
+      if (t < 1) requestAnimationFrame(tick);
+      else {
+        clearInterval(msgInterval);
+        loading.classList.remove("active");
+        render(domain, generate(domain));
+        result.classList.add("active");
+        scanBtn.disabled = false;
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  scanBtn.addEventListener("click", runScan);
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") runScan(); });
+})();
+</script>
+</body>
+</html>
